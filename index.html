@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tamil Letters Game</title>
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+  background: #0f172a;
+  color: #fff;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  touch-action: pan-y;
+}
+
+/* ── HEADER ── */
+.hdr { width:100%; background:#FF6B35; text-align:center; padding:14px 12px 10px; }
+.hdr h1 { font-size:1.2rem; font-weight:800; }
+.hdr p  { font-size:0.7rem; opacity:0.85; margin-top:2px; }
+
+/* ── SCORE BAR ── */
+.sbar {
+  display:flex; justify-content:space-around; align-items:center;
+  width:100%; max-width:460px; padding:8px 12px;
+  background:#1e293b; border-bottom:1px solid #334155;
+}
+.sv { font-size:1.3rem; font-weight:800; color:#FCD34D; text-align:center; }
+.sl { font-size:0.58rem; color:#94a3b8; text-align:center; text-transform:uppercase; }
+.streak { background:#FCD34D; color:#0f172a; border-radius:20px; padding:3px 10px; font-size:0.7rem; font-weight:800; }
+
+/* ── PROGRESS ── */
+.pw { width:100%; max-width:460px; padding:6px 14px 2px; }
+.pb { height:5px; background:#334155; border-radius:10px; overflow:hidden; }
+.pf { height:100%; background:#38bdf8; border-radius:10px; transition:width .35s; }
+.pt { font-size:0.6rem; color:#64748b; text-align:right; margin-top:2px; }
+
+/* ── MAIN ── */
+.main { width:100%; max-width:460px; flex:1; padding:10px 12px 20px; display:flex; flex-direction:column; gap:10px; }
+
+/* ── TABS ── */
+.tabs { display:flex; gap:6px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; }
+.tabs::-webkit-scrollbar { display:none; }
+.tab { flex-shrink:0; padding:6px 12px; border-radius:18px; border:1px solid #334155; background:transparent; color:#94a3b8; font-size:0.7rem; font-weight:600; cursor:pointer; }
+.tab.on { background:#FF6B35; border-color:#FF6B35; color:#fff; }
+
+/* ── MODE ── */
+.modes { display:flex; gap:4px; align-self:center; background:#1e293b; border-radius:20px; padding:3px; }
+.mbtn { padding:5px 14px; border-radius:16px; border:none; background:transparent; color:#94a3b8; font-size:0.7rem; font-weight:600; cursor:pointer; }
+.mbtn.on { background:#FF6B35; color:#fff; }
+
+/* ── FLASHCARD ── */
+.card { background:#1e293b; border-radius:20px; padding:18px 14px 14px; text-align:center; border:1px solid #334155; }
+.lbig { font-size:5.5rem; line-height:1.05; font-weight:700; color:#FCD34D; display:block; margin-bottom:4px; }
+.lrom { font-size:0.88rem; color:#38bdf8; font-weight:700; }
+.lhint{ font-size:0.68rem; color:#64748b; margin-top:3px; }
+.navr { display:flex; gap:10px; justify-content:center; margin-top:12px; }
+.nbtn { padding:8px 20px; border-radius:18px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:0.76rem; font-weight:700; cursor:pointer; }
+.nbtn.nxt { background:#38bdf8; color:#0f172a; border-color:#38bdf8; }
+
+/* ── DRAW BOX ── */
+.dbox { background:#1e293b; border-radius:18px; padding:10px; border:1px solid #334155; }
+.dlbl { font-size:0.76rem; color:#94a3b8; text-align:center; margin-bottom:8px; font-weight:600; }
+
+/* colours + brush */
+.crow { display:flex; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+.cdot { width:28px; height:28px; border-radius:50%; border:3px solid transparent; cursor:pointer; flex-shrink:0; }
+.cdot.on { border-color:#fff; }
+.brow { display:flex; gap:5px; margin-left:auto; }
+.bbtn { padding:4px 10px; border-radius:7px; border:1px solid #334155; background:#0f172a; color:#fff; font-size:0.68rem; font-weight:700; cursor:pointer; }
+.bbtn.on { background:#38bdf8; color:#0f172a; border-color:#38bdf8; }
+
+/* ── CANVAS ── */
+.cvwrap {
+  position:relative; width:100%; background:#ffffff; border-radius:12px; overflow:hidden;
+  height:200px; border:2px solid #334155; transition:border-color .3s;
+}
+.cvwrap.shake { animation: shk .4s ease; }
+@keyframes shk {
+  0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 60%{transform:translateX(8px)}
+}
+.ghost {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  font-size:7rem; font-weight:700; color:rgba(56,189,248,0.18);
+  pointer-events:none; user-select:none; line-height:1; z-index:0;
+}
+#cv { display:block; width:100%; height:100%; position:relative; z-index:1; cursor:crosshair; touch-action:none; }
+
+.cbtns { display:flex; gap:8px; margin-top:8px; }
+.cbtn { flex:1; padding:11px 6px; border-radius:11px; border:none; font-size:0.82rem; font-weight:700; cursor:pointer; }
+.cbtn.clr { background:#1e293b; color:#f87171; border:1px solid #f87171; }
+.cbtn.chk { background:#FF6B35; color:#fff; font-size:0.88rem; }
+.cbtn.chk:disabled { background:#64748b; cursor:not-allowed; }
+
+/* ── RESULT OVERLAY ── */
+.overlay {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:50;
+  align-items:center; justify-content:center; padding:16px;
+}
+.overlay.show { display:flex; }
+.ocard {
+  background:#1e293b; border-radius:24px; padding:22px 18px; text-align:center;
+  width:100%; max-width:320px; border:1px solid #334155; animation:pop .28s ease;
+}
+@keyframes pop { from{transform:scale(.75);opacity:0} to{transform:scale(1);opacity:1} }
+
+.ores-icon  { font-size:3.5rem; margin-bottom:8px; }
+.ores-title { font-size:1.3rem; font-weight:800; margin-bottom:4px; }
+.ores-sub   { font-size:0.76rem; color:#94a3b8; margin-bottom:14px; line-height:1.5; }
+
+/* Match meter */
+.meter-wrap { margin-bottom:14px; }
+.meter-lbl  { display:flex; justify-content:space-between; font-size:0.7rem; color:#94a3b8; margin-bottom:5px; }
+.meter-bar  { height:14px; background:#0f172a; border-radius:10px; overflow:hidden; }
+.meter-fill { height:100%; border-radius:10px; transition:width .6s cubic-bezier(.34,1.56,.64,1); }
+
+/* Comparison */
+.compare { display:flex; align-items:center; justify-content:center; gap:14px; background:#0f172a; border-radius:14px; padding:12px; margin-bottom:14px; }
+.cpanel { text-align:center; }
+.cbig   { display:block; font-size:3rem; line-height:1; }
+.clbl   { font-size:0.58rem; color:#64748b; text-transform:uppercase; letter-spacing:1px; margin-top:4px; }
+.carrow { font-size:1.2rem; color:#64748b; }
+
+.obuttons { display:flex; gap:8px; }
+.obtn { flex:1; padding:12px; border-radius:12px; border:none; font-size:0.85rem; font-weight:800; cursor:pointer; }
+.obtn.next  { background:#22c55e; color:#fff; }
+.obtn.retry { background:#0f172a; color:#f87171; border:1px solid #f87171; }
+
+/* Analyzing overlay */
+.analyzing {
+  display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:60;
+  align-items:center; justify-content:center; flex-direction:column; gap:12px;
+}
+.analyzing.show { display:flex; }
+.spin { width:48px; height:48px; border:4px solid #334155; border-top-color:#FF6B35; border-radius:50%; animation:spin .7s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.anlbl { font-size:0.88rem; color:#94a3b8; font-weight:600; }
+
+/* ── FINAL RESULT ── */
+.fresult {
+  display:none; position:fixed; inset:0; background:#0f172a; z-index:70;
+  flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:28px;
+}
+.fresult.show { display:flex; }
+.fri   { font-size:4.5rem; margin-bottom:12px; }
+.frt   { font-size:1.8rem; font-weight:900; margin-bottom:6px; }
+.frs   { font-size:0.86rem; color:#94a3b8; margin-bottom:22px; line-height:1.5; }
+.frstats { display:flex; gap:20px; margin-bottom:26px; }
+.frstat .v { font-size:2rem; font-weight:800; color:#FCD34D; }
+.frstat .l { font-size:0.62rem; color:#64748b; text-transform:uppercase; letter-spacing:1px; }
+.frbtn { padding:14px 36px; border-radius:18px; border:none; background:#FF6B35; color:#fff; font-size:0.92rem; font-weight:800; cursor:pointer; }
+
+/* confetti */
+.cf { position:fixed; top:-20px; pointer-events:none; animation:cffall 1.8s linear forwards; z-index:80; }
+@keyframes cffall { to { transform:translateY(110vh) rotate(600deg); opacity:0; } }
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <h1>🌟 தமிழ் எழுத்துக்கள் களி</h1>
+  <p>Tamil Letters — Write &amp; Learn!</p>
+</div>
+
+<div class="sbar">
+  <div><div class="sv" id="sScore">0</div><div class="sl">Score ⭐</div></div>
+  <div style="display:flex;align-items:center;"><span class="streak" id="sStreak">🔥 0</span></div>
+  <div><div class="sv" id="sCorrect">0</div><div class="sl">Correct ✅</div></div>
+</div>
+
+<div class="pw">
+  <div class="pb"><div class="pf" id="pFill" style="width:0%"></div></div>
+  <div class="pt" id="pTxt">1 of 12</div>
+</div>
+
+<div class="main">
+
+  <div class="tabs">
+    <button class="tab on" onclick="setcat('vowels',this)">உயிர் Vowels</button>
+    <button class="tab"    onclick="setcat('consonants',this)">மெய் Consonants</button>
+    <button class="tab"    onclick="setcat('mixed',this)">Mixed 🎲</button>
+  </div>
+
+  <div class="modes">
+    <button class="mbtn on" onclick="setmode('trace',this)">✏️ Trace</button>
+    <button class="mbtn"   onclick="setmode('free',this)">🧠 Free</button>
+  </div>
+
+  <div class="card">
+    <span class="lbig"  id="lBig">அ</span>
+    <div  class="lrom"  id="lRom">A</div>
+    <div  class="lhint" id="lHint">Like "a" in apple</div>
+    <div class="navr">
+      <button class="nbtn"     onclick="prev()">← Prev</button>
+      <button class="nbtn nxt" onclick="next()">Next →</button>
+    </div>
+  </div>
+
+  <div class="dbox">
+    <div class="dlbl">✍️ Write the letter below with your finger</div>
+
+    <div class="crow">
+      <div class="cdot on" style="background:#1d4ed8" data-c="#1d4ed8" onclick="setcol(this)"></div>
+      <div class="cdot"    style="background:#dc2626" data-c="#dc2626" onclick="setcol(this)"></div>
+      <div class="cdot"    style="background:#16a34a" data-c="#16a34a" onclick="setcol(this)"></div>
+      <div class="cdot"    style="background:#7c3aed" data-c="#7c3aed" onclick="setcol(this)"></div>
+      <div class="cdot"    style="background:#ea580c" data-c="#ea580c" onclick="setcol(this)"></div>
+      <div class="cdot"    style="background:#111827" data-c="#111827" onclick="setcol(this)"></div>
+      <div class="brow">
+        <button class="bbtn"    onclick="setbrush(5,this)">S</button>
+        <button class="bbtn on" onclick="setbrush(10,this)">M</button>
+        <button class="bbtn"    onclick="setbrush(17,this)">L</button>
+      </div>
+    </div>
+
+    <div class="cvwrap" id="cvWrap">
+      <div class="ghost" id="ghost">அ</div>
+      <canvas id="cv"></canvas>
+    </div>
+
+    <div class="cbtns">
+      <button class="cbtn clr" onclick="clearCV()">🗑️ Clear</button>
+      <button class="cbtn chk" id="chkBtn" onclick="checkIt()">✅ Check!</button>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- Analyzing spinner -->
+<div class="analyzing" id="analyzing">
+  <div class="spin"></div>
+  <div class="anlbl">Checking your writing…</div>
+</div>
+
+<!-- Result Overlay -->
+<div class="overlay" id="overlay">
+  <div class="ocard">
+    <div class="ores-icon"  id="oIcon">⭐</div>
+    <div class="ores-title" id="oTitle">Great!</div>
+    <div class="ores-sub"   id="oSub">Good writing!</div>
+
+    <div class="meter-wrap">
+      <div class="meter-lbl">
+        <span>Match score</span>
+        <span id="mPct">0%</span>
+      </div>
+      <div class="meter-bar">
+        <div class="meter-fill" id="mFill" style="width:0%;background:#22c55e;"></div>
+      </div>
+    </div>
+
+    <div class="compare">
+      <div class="cpanel">
+        <span class="cbig" id="ovLetter">அ</span>
+        <div  class="clbl">Correct</div>
+      </div>
+      <div class="carrow">⟷</div>
+      <div class="cpanel">
+        <canvas id="thumbCV" width="72" height="72"
+          style="border-radius:8px;background:#fff;display:block;"></canvas>
+        <div class="clbl">You drew</div>
+      </div>
+    </div>
+
+    <div class="obuttons">
+      <button class="obtn retry" id="retryBtn" onclick="retry()"  style="display:none">🔄 Try Again</button>
+      <button class="obtn next"  id="nextBtn"  onclick="advance()">➡️ Next Letter</button>
+    </div>
+  </div>
+</div>
+
+<!-- Final result -->
+<div class="fresult" id="fresult">
+  <div class="fri" id="frIcon">🎉</div>
+  <div class="frt" id="frTitle">Amazing!</div>
+  <div class="frs" id="frSub">You finished all letters!</div>
+  <div class="frstats">
+    <div class="frstat"><div class="v" id="frScore">0</div><div class="l">Score</div></div>
+    <div class="frstat"><div class="v" id="frCorr">0</div><div class="l">Correct</div></div>
+    <div class="frstat"><div class="v" id="frPct">0%</div><div class="l">Accuracy</div></div>
+  </div>
+  <button class="frbtn" onclick="restart()">🔄 Play Again</button>
+</div>
+
+<!-- Confetti container (elements added dynamically) -->
+
+<script>
+/* ═══════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════ */
+var DATA = {
+  vowels:[
+    {l:'அ',r:'A',  h:'Like "a" in apple'},
+    {l:'ஆ',r:'Aa', h:'Like "aa" in father'},
+    {l:'இ',r:'I',  h:'Like "i" in it'},
+    {l:'ஈ',r:'Ii', h:'Like "ee" in see'},
+    {l:'உ',r:'U',  h:'Like "u" in put'},
+    {l:'ஊ',r:'Uu', h:'Like "oo" in food'},
+    {l:'எ',r:'E',  h:'Like "e" in egg'},
+    {l:'ஏ',r:'Ee', h:'Like "a" in day'},
+    {l:'ஐ',r:'Ai', h:'Like "i" in bite'},
+    {l:'ஒ',r:'O',  h:'Like "o" in orange'},
+    {l:'ஓ',r:'Oo', h:'Like "o" in go'},
+    {l:'ஔ',r:'Au', h:'Like "ou" in out'}
+  ],
+  consonants:[
+    {l:'க',r:'Ka', h:'Like "k" in kite'},
+    {l:'ங',r:'Nga',h:'Nasal ng sound'},
+    {l:'ச',r:'Sa', h:'Like "ch" in church'},
+    {l:'ஞ',r:'Nya',h:'Like "ny" in canyon'},
+    {l:'ட',r:'Ta', h:'Hard t sound'},
+    {l:'ண',r:'Na', h:'Retroflex nasal'},
+    {l:'த',r:'Tha',h:'Soft th sound'},
+    {l:'ந',r:'Na', h:'Like "n" in name'},
+    {l:'ப',r:'Pa', h:'Like "p" in pot'},
+    {l:'ம',r:'Ma', h:'Like "m" in map'},
+    {l:'ய',r:'Ya', h:'Like "y" in yes'},
+    {l:'ர',r:'Ra', h:'Rolling r sound'},
+    {l:'ல',r:'La', h:'Like "l" in lamp'},
+    {l:'வ',r:'Va', h:'Like "v" in van'},
+    {l:'ழ',r:'Zha',h:'Unique Tamil sound'},
+    {l:'ள',r:'La', h:'Retroflex l'},
+    {l:'ற',r:'Ra', h:'Trill r'},
+    {l:'ன',r:'Na', h:'Final n sound'}
+  ]
+};
+
+/* ═══════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════ */
+var list=[], idx=0, score=0, streak=0, correct=0, total=0;
+var col='#1d4ed8', brush=10, drawing=false, lx=0, ly=0, drawn=false;
+var mode='trace';
+var lastScore=0;
+
+/* ═══════════════════════════════════════════
+   CANVAS SETUP
+═══════════════════════════════════════════ */
+var cv  = document.getElementById('cv');
+var ctx = cv.getContext('2d');
+
+function sizeCV(){
+  var wrap = document.getElementById('cvWrap');
+  var w = wrap.clientWidth || 320;
+  var h = Math.round(w * 0.60);
+  if(h < 190) h = 190;
+  wrap.style.height = h + 'px';
+  cv.width  = w;
+  cv.height = h;
+  paintBlank();
+}
+
+function paintBlank(){
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(56,189,248,0.13)';
+  ctx.lineWidth = 1;
+  // horizontal guide lines
+  var step = Math.round(cv.height/3);
+  for(var y=step; y<cv.height; y+=step){
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(cv.width,y); ctx.stroke();
+  }
+  // vertical center
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(cv.width/2,0); ctx.lineTo(cv.width/2,cv.height); ctx.stroke();
+  ctx.restore();
+  drawn = false;
+  document.getElementById('cvWrap').style.borderColor = '#334155';
+}
+
+function clearCV(){ paintBlank(); }
+
+/* ═══════════════════════════════════════════
+   TOUCH / MOUSE DRAW
+═══════════════════════════════════════════ */
+function pos(e){
+  var r = cv.getBoundingClientRect();
+  var sx = cv.width  / r.width;
+  var sy = cv.height / r.height;
+  var src = (e.touches && e.touches[0]) ||
+            (e.changedTouches && e.changedTouches[0]) || e;
+  return { x:(src.clientX - r.left)*sx, y:(src.clientY - r.top)*sy };
+}
+
+function drawStart(e){
+  e.preventDefault();
+  drawing=true; drawn=true;
+  var p=pos(e); lx=p.x; ly=p.y;
+  ctx.beginPath(); ctx.arc(lx,ly,brush/2,0,Math.PI*2);
+  ctx.fillStyle=col; ctx.fill();
+}
+function drawMove(e){
+  e.preventDefault();
+  if(!drawing) return;
+  var p=pos(e);
+  ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(p.x,p.y);
+  ctx.strokeStyle=col; ctx.lineWidth=brush; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.stroke();
+  lx=p.x; ly=p.y;
+}
+function drawEnd(e){ e.preventDefault(); drawing=false; }
+
+cv.addEventListener('mousedown',  drawStart, false);
+cv.addEventListener('mousemove',  drawMove,  false);
+cv.addEventListener('mouseup',    drawEnd,   false);
+cv.addEventListener('mouseleave', drawEnd,   false);
+cv.addEventListener('touchstart', drawStart, {passive:false});
+cv.addEventListener('touchmove',  drawMove,  {passive:false});
+cv.addEventListener('touchend',   drawEnd,   {passive:false});
+cv.addEventListener('touchcancel',drawEnd,   {passive:false});
+
+/* ═══════════════════════════════════════════
+   UI CONTROLS
+═══════════════════════════════════════════ */
+function setcol(el){
+  col=el.getAttribute('data-c');
+  document.querySelectorAll('.cdot').forEach(function(d){d.classList.remove('on');});
+  el.classList.add('on');
+}
+function setbrush(s,el){
+  brush=s;
+  document.querySelectorAll('.bbtn').forEach(function(b){b.classList.remove('on');});
+  el.classList.add('on');
+}
+function setmode(m,el){
+  mode=m;
+  document.querySelectorAll('.mbtn').forEach(function(b){b.classList.remove('on');});
+  el.classList.add('on');
+  upGhost();
+}
+function setcat(cat,el){
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('on');});
+  el.classList.add('on');
+  list = cat==='mixed'
+    ? shuffle(DATA.vowels.concat(DATA.consonants)).slice(0,16)
+    : DATA[cat].slice();
+  idx=0; score=0; streak=0; correct=0; total=0;
+  upScore(); showLetter(); clearCV();
+}
+function shuffle(a){
+  var b=a.slice();
+  for(var i=b.length-1;i>0;i--){
+    var j=Math.floor(Math.random()*(i+1)), t=b[i]; b[i]=b[j]; b[j]=t;
+  }
+  return b;
+}
+
+/* ═══════════════════════════════════════════
+   LETTER DISPLAY
+═══════════════════════════════════════════ */
+function showLetter(){
+  var it=list[idx];
+  document.getElementById('lBig').textContent  = it.l;
+  document.getElementById('lRom').textContent  = it.r;
+  document.getElementById('lHint').textContent = it.h;
+  upGhost(); upProg();
+}
+function upGhost(){
+  var g=document.getElementById('ghost');
+  g.textContent  = list[idx].l;
+  g.style.display= mode==='trace'?'block':'none';
+}
+function upProg(){
+  document.getElementById('pFill').style.width = (idx/list.length*100)+'%';
+  document.getElementById('pTxt').textContent  = (idx+1)+' of '+list.length;
+}
+function upScore(){
+  document.getElementById('sScore').textContent  = score;
+  document.getElementById('sCorrect').textContent= correct;
+  document.getElementById('sStreak').textContent = '🔥 '+streak;
+}
+function next(){ if(idx<list.length-1){idx++;showLetter();clearCV();} }
+function prev(){ if(idx>0){idx--;showLetter();clearCV();} }
+
+/* ═══════════════════════════════════════════
+   ── AUTO VALIDATION ENGINE ──
+   Template matching: render correct letter on
+   a hidden canvas, compare pixel similarity.
+═══════════════════════════════════════════ */
+
+/** Convert RGBA pixel array → binary ink map (1 = dark ink, 0 = white/bg) */
+function binarize(data, w, h){
+  var out = new Uint8Array(w*h);
+  for(var i=0; i<w*h; i++){
+    var r=data[i*4], g=data[i*4+1], b=data[i*4+2];
+    out[i] = (r<185 || g<185 || b<185) ? 1 : 0;
+  }
+  return out;
+}
+
+/** Find axis-aligned bounding box of ink pixels */
+function getBB(ink, w, h){
+  var x0=w,x1=0,y0=h,y1=0, found=false;
+  for(var y=0;y<h;y++){
+    for(var x=0;x<w;x++){
+      if(ink[y*w+x]){
+        found=true;
+        if(x<x0)x0=x; if(x>x1)x1=x;
+        if(y<y0)y0=y; if(y>y1)y1=y;
+      }
+    }
+  }
+  return found ? {x0:x0,y0:y0,x1:x1,y1:y1} : null;
+}
+
+/** Bilinear-sample ink map, normalised to SIZE×SIZE using bounding box */
+function normalise(ink, srcW, srcH, bb, SIZE){
+  var out = new Uint8Array(SIZE*SIZE);
+  if(!bb) return out;
+  var bw = bb.x1-bb.x0+1, bh = bb.y1-bb.y0+1;
+  for(var dy=0;dy<SIZE;dy++){
+    for(var dx=0;dx<SIZE;dx++){
+      var sx = bb.x0 + (dx/SIZE)*bw;
+      var sy = bb.y0 + (dy/SIZE)*bh;
+      var x0 = Math.floor(sx), y0 = Math.floor(sy);
+      var x1 = Math.min(x0+1,srcW-1), y1 = Math.min(y0+1,srcH-1);
+      var fx = sx-x0, fy = sy-y0;
+      var v = (1-fx)*(1-fy)*ink[y0*srcW+x0]
+            + fx*(1-fy)*ink[y0*srcW+x1]
+            + (1-fx)*fy*ink[y1*srcW+x0]
+            + fx*fy*ink[y1*srcW+x1];
+      out[dy*SIZE+dx] = v>0.35 ? 1 : 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * Core validation: renders the Tamil letter on a hidden canvas,
+ * normalises both images to 64×64, computes F1 + IoU.
+ * Returns { pct: 0-100, ok: bool, label: string }
+ */
+function validate(){
+  var SIZE   = 64;
+  var item   = list[idx];
+  var W = cv.width, H = cv.height;
+
+  /* ── 1. Kid's drawing ── */
+  var dData  = ctx.getImageData(0,0,W,H).data;
+  var dInk   = binarize(dData, W, H);
+  var inkSum = 0;
+  for(var i=0;i<dInk.length;i++) inkSum+=dInk[i];
+  if(inkSum < 60) return { pct:0, ok:false, label:'nothing' };
+
+  /* ── 2. Template: render correct letter ── */
+  var tc2 = document.createElement('canvas');
+  tc2.width=W; tc2.height=H;
+  var t2  = tc2.getContext('2d');
+  t2.fillStyle='#ffffff'; t2.fillRect(0,0,W,H);
+  t2.fillStyle='#000000';
+  // Use large font that fills ~70% of canvas height
+  var fsize = Math.round(H * 0.72);
+  t2.font = 'bold '+fsize+'px -apple-system,"Noto Sans Tamil",Arial Unicode MS,sans-serif';
+  t2.textAlign    = 'center';
+  t2.textBaseline = 'middle';
+  t2.fillText(item.l, W/2, H/2);
+
+  var tData  = t2.getImageData(0,0,W,H).data;
+  var tInk   = binarize(tData, W, H);
+  var tSum   = 0;
+  for(var j=0;j<tInk.length;j++) tSum+=tInk[j];
+  // Safety: if template has very few pixels, font may not support this char
+  if(tSum < 30) return { pct:50, ok:true, label:'font_skip' };
+
+  /* ── 3. Normalise both to SIZE×SIZE ── */
+  var dBB = getBB(dInk, W, H);
+  var tBB = getBB(tInk, W, H);
+  var dN  = normalise(dInk, W, H, dBB, SIZE);
+  var tN  = normalise(tInk, W, H, tBB, SIZE);
+
+  /* ── 4. Compute recall, precision, F1, IoU ── */
+  var inter=0, tCnt=0, dCnt=0, uni=0;
+  for(var k=0;k<SIZE*SIZE;k++){
+    var d=dN[k], t=tN[k];
+    if(t) tCnt++;
+    if(d) dCnt++;
+    if(d&&t) inter++;
+    if(d||t) uni++;
+  }
+  var recall    = tCnt>0 ? inter/tCnt : 0;
+  var precision = dCnt>0 ? inter/dCnt : 0;
+  var f1        = (recall+precision>0) ? 2*recall*precision/(recall+precision) : 0;
+  var iou       = uni>0 ? inter/uni : 0;
+
+  // Blend F1 and IoU
+  var raw = f1*0.55 + iou*0.45;
+
+  // Scale to 0-100 and apply a gentle curve (make it feel more rewarding)
+  // raw=0.15 → ~40%, raw=0.30 → ~65%, raw=0.50 → ~85%
+  var pct = Math.round(Math.min(100, raw * 185));
+
+  // Threshold: ~15% raw ≈ ~28% displayed
+  var ok = raw >= 0.15;
+
+  return { pct:pct, ok:ok, raw:raw, recall:recall, precision:precision };
+}
+
+/* ═══════════════════════════════════════════
+   CHECK BUTTON
+═══════════════════════════════════════════ */
+function checkIt(){
+  if(!drawn){
+    var w=document.getElementById('cvWrap');
+    w.classList.add('shake');
+    setTimeout(function(){w.classList.remove('shake');},500);
+    return;
+  }
+
+  // Show spinner briefly for UX (validation is instant but feels more deliberate)
+  document.getElementById('analyzing').classList.add('show');
+  document.getElementById('chkBtn').disabled = true;
+
+  setTimeout(function(){
+    var res = validate();
+    document.getElementById('analyzing').classList.remove('show');
+    document.getElementById('chkBtn').disabled = false;
+    showResult(res);
+  }, 600);
+}
+
+/* ═══════════════════════════════════════════
+   SHOW RESULT OVERLAY
+═══════════════════════════════════════════ */
+function showResult(res){
+  lastScore = res;
+  total++;
+
+  // Thumbnail
+  var th=document.getElementById('thumbCV');
+  var tc=th.getContext('2d');
+  tc.fillStyle='#fff'; tc.fillRect(0,0,72,72);
+  tc.drawImage(cv,0,0,cv.width,cv.height,0,0,72,72);
+
+  // Correct letter
+  document.getElementById('ovLetter').textContent = list[idx].l;
+
+  // Meter
+  var pct = res.pct;
+  document.getElementById('mPct').textContent = pct+'%';
+  var fill = document.getElementById('mFill');
+  // Color: green >60, yellow 35-60, red <35
+  fill.style.background = pct>=60 ? '#22c55e' : pct>=35 ? '#facc15' : '#ef4444';
+  // Animate after a tiny delay so CSS transition fires
+  setTimeout(function(){ fill.style.width = pct+'%'; }, 30);
+
+  // Outcome
+  var icon, title, sub;
+  if(res.label==='nothing'){
+    icon='✏️'; title='Please draw!'; sub='Draw the Tamil letter in the white box, then tap Check!';
+  } else if(res.ok && pct>=70){
+    icon='🌟'; title='Excellent!'; sub='You wrote it really well! Amazing!';
+    score += 20; streak++; correct++;
+    showConfetti();
+  } else if(res.ok && pct>=45){
+    icon='👍'; title='Good job!'; sub='Good writing! Keep practising to get even better!';
+    score += 15; streak++; correct++;
+    showConfetti();
+  } else if(res.ok){
+    icon='✅'; title='Nice try!'; sub='You got it! Try to copy the shape more carefully next time.';
+    score += 10; streak++; correct++;
+  } else if(pct>=20){
+    icon='🤏'; title='Almost!'; sub='You\'re close! Look at the letter shape carefully and try again.';
+    streak=0;
+  } else {
+    icon='🔄'; title='Try again!'; sub='Have another look at the letter and trace it carefully.';
+    streak=0;
+  }
+
+  document.getElementById('oIcon').textContent  = icon;
+  document.getElementById('oTitle').textContent = title;
+  document.getElementById('oSub').textContent   = sub;
+
+  // Buttons: show Retry if failed, always show Next
+  document.getElementById('retryBtn').style.display = res.ok ? 'none' : 'block';
+  document.getElementById('nextBtn').style.display  = 'block';
+
+  upScore();
+  document.getElementById('overlay').classList.add('show');
+}
+
+function retry(){
+  document.getElementById('overlay').classList.remove('show');
+  clearCV();
+  total--; // don't count the retry as a new attempt
+}
+
+function advance(){
+  document.getElementById('overlay').classList.remove('show');
+  if(idx < list.length-1){
+    idx++; showLetter(); clearCV();
+  } else {
+    showFinal();
+  }
+}
+
+/* ═══════════════════════════════════════════
+   FINAL SCREEN
+═══════════════════════════════════════════ */
+function showFinal(){
+  var pct = total>0 ? Math.round(correct/total*100) : 0;
+  document.getElementById('frScore').textContent  = score;
+  document.getElementById('frCorr').textContent   = correct+'/'+total;
+  document.getElementById('frPct').textContent    = pct+'%';
+  var icon='😊',title='Good try!',sub='Keep practising — Tamil letters take time!';
+  if(pct>=90){icon='🏆';title='Champion! வெற்றி!';sub='You are a Tamil letters superstar!';launchFireworks();}
+  else if(pct>=70){icon='🌟';title='Super! சூப்பர்!';sub='Great work! Just a bit more practice!';}
+  else if(pct>=50){icon='👍';title='Nice effort!';sub='Good start! Write a little every day!';}
+  document.getElementById('frIcon').textContent  = icon;
+  document.getElementById('frTitle').textContent = title;
+  document.getElementById('frSub').textContent   = sub;
+  document.getElementById('fresult').classList.add('show');
+}
+
+function restart(){
+  document.getElementById('fresult').classList.remove('show');
+  idx=0; score=0; streak=0; correct=0; total=0;
+  upScore(); showLetter(); clearCV();
+}
+
+/* ═══════════════════════════════════════════
+   CONFETTI + FIREWORKS
+═══════════════════════════════════════════ */
+function showConfetti(){
+  var icons=['⭐','🌟','✨','🎉','💛','🎊'];
+  for(var i=0;i<18;i++){
+    (function(i){
+      var el=document.createElement('div');
+      el.className='cf';
+      el.textContent=icons[i%6];
+      el.style.left=(5+Math.random()*88)+'vw';
+      el.style.fontSize=(13+Math.random()*14)+'px';
+      el.style.animationDuration=(1.2+Math.random()*0.8)+'s';
+      el.style.animationDelay=(Math.random()*0.35)+'s';
+      document.body.appendChild(el);
+      el.addEventListener('animationend',function(){el.remove();});
+    })(i);
+  }
+}
+
+function launchFireworks(){
+  var fw=document.createElement('canvas');
+  fw.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:90;';
+  document.body.appendChild(fw);
+  var fc=fw.getContext('2d');
+  fw.width=window.innerWidth; fw.height=window.innerHeight;
+  var particles=[];
+  var cols=['#FFE66D','#4ECDC4','#FF6B35','#06D6A0','#EF476F','#fff'];
+  for(var b=0;b<6;b++){
+    var cx=80+Math.random()*(fw.width-160);
+    var cy=60+Math.random()*(fw.height*0.5);
+    for(var i=0;i<50;i++){
+      var a=(Math.PI*2/50)*i, sp=3+Math.random()*5;
+      particles.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,
+        color:cols[Math.floor(Math.random()*cols.length)],life:1,decay:0.016+Math.random()*0.01});
+    }
+  }
+  function anim(){
+    fc.fillStyle='rgba(0,0,0,0.15)'; fc.fillRect(0,0,fw.width,fw.height);
+    var alive=false;
+    for(var p of particles){
+      if(p.life<=0)continue; alive=true;
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.07; p.life-=p.decay;
+      fc.globalAlpha=p.life; fc.fillStyle=p.color;
+      fc.beginPath(); fc.arc(p.x,p.y,3,0,Math.PI*2); fc.fill();
+    }
+    fc.globalAlpha=1;
+    if(alive) requestAnimationFrame(anim);
+    else fw.remove();
+  }
+  anim();
+}
+
+/* ═══════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════ */
+list = DATA.vowels.slice();
+window.addEventListener('load', function(){
+  setTimeout(function(){
+    sizeCV();
+    showLetter();
+  }, 80);
+});
+window.addEventListener('resize', function(){ sizeCV(); showLetter(); });
+</script>
+</body>
+</html>
